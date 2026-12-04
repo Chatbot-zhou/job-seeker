@@ -29,6 +29,11 @@ class JobAnalysis(BaseModel):
     scoring_version: str = ""
     score_breakdown: dict[str, int] = Field(default_factory=dict)
     model_error_kind: str = ""
+    salary_score: int = Field(default=0, ge=0, le=100)
+    salary_note: str = ""
+    salary_low_k: float | None = None
+    salary_high_k: float | None = None
+    salary_months: int = 0
 
 
 class ResumeUpdate(BaseModel):

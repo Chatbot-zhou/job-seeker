@@ -414,6 +414,7 @@
             cloudModel: config.cloud_model || models.cloud_model || 'gpt-4o-mini',
             cloudKey: '',
             cloudProfile: config.external_model_profile || models.external_model_profile || 'generic',
+            salaryMin: Number(config.salary_min_k ?? 10),
             greetingMode: config.greeting_mode || models.greeting_mode || 'boss_native',
             resumeMarkdown: '',
             tags: Array.isArray(setup.tags) ? setup.tags.slice() : [],
@@ -828,6 +829,7 @@
     function contextFields(config) {
         return [
             ['score_threshold', '最低匹配度阈值', 'number', '0-100'],
+            ['salary_min_k', '最低税前月薪（K，0 关闭）', 'number', '按薪资区间下限折算月均'],
             ['search_round_cooldown_min_minutes', '最短搜索冷却（分钟）', 'number', '1-240'],
             ['search_round_cooldown_minutes', '最长搜索冷却（分钟）', 'number', '1-240'],
             ['tag_search_delay_seconds', '标签最小间隔（秒）', 'number', '3-60'],
@@ -853,6 +855,10 @@
                     <section class="card">
                         <div class="card-header"><div><h2 class="card-title">搜索与风控</h2><p class="card-subtitle">降低频率通常能减少平台安全校验</p></div></div>
                         <div class="form-grid">${contextFields(config)}</div>
+                        <div class="field-row" style="margin-top:10px">
+                            <div class="field-row-body"><strong>允许面议岗位</strong><small>薪资面议时保留人工判断；关闭后直接跳过</small></div>
+                            <button class="switch ${config.salary_allow_negotiable ? 'on' : ''}" data-action="toggle-setting" data-setting="salary_allow_negotiable" type="button" aria-label="切换允许面议岗位"></button>
+                        </div>
                         <div class="form-actions">
                             <button class="btn small" data-action="save-settings" type="button">保存设置</button>
                         </div>
@@ -1043,6 +1049,11 @@
                 </div>
             </div>
             <div class="field" style="margin-top:14px">
+                <label>最低税前月薪（K）</label>
+                <input class="input" type="number" id="wizard-salary-min" min="0" max="100" value="${esc(wizard.salaryMin ?? 10)}">
+                <small>按岗位薪资区间下限折算月均过滤；填 0 关闭薪资门槛。</small>
+            </div>
+            <div class="field" style="margin-top:14px">
                 <label>用户详情（用于岗位匹配评分）</label>
                 <textarea class="textarea" id="wizard-user-detail" rows="9" placeholder="学历、技能、项目经验、求职方向等">${esc(wizard.userDetail)}</textarea>
                 <small>可以在这里直接修改模型生成的画像。</small>
@@ -1133,7 +1144,9 @@
             if (resume !== undefined) wizard.resumeMarkdown = resume;
         } else if (wizard.step === 3) {
             const detail = read('wizard-user-detail');
+            const salaryMin = read('wizard-salary-min');
             if (detail !== undefined) wizard.userDetail = detail;
+            if (salaryMin !== undefined) wizard.salaryMin = num(salaryMin, 10);
         } else if (wizard.step === 4) {
             const greeting = read('wizard-greeting');
             const style = read('wizard-greeting-style');
@@ -1182,6 +1195,8 @@
         if (!tags.length) throw new Error('请至少保留一个岗位搜索标签');
         if (!userDetail) throw new Error('用户详情不能为空');
         const result = await putJson('/resume/profile', { tags, user_detail: userDetail });
+        await postJson('/config', { config: { salary_min_k: state.wizard.salaryMin } });
+        await loadConfig();
         state.wizard.profileWarnings = Array.isArray(result.grounding_warnings) ? result.grounding_warnings : [];
         state.wizard.loadedProfile = true;
         await loadSetup();
@@ -1536,7 +1551,7 @@
 
     async function saveSettings() {
         const numericKeys = [
-            'score_threshold', 'search_round_cooldown_min_minutes', 'search_round_cooldown_minutes',
+            'score_threshold', 'salary_min_k', 'search_round_cooldown_min_minutes', 'search_round_cooldown_minutes',
             'tag_search_delay_seconds', 'tag_search_delay_max_seconds', 'max_search_submissions_per_hour',
             'max_search_submissions_per_day', 'search_result_scroll_rounds', 'preferred_feed_max_jobs_per_tab',
             'job_detail_max_chars', 'job_score_num_predict_think_off', 'job_score_num_predict_think_on',
@@ -1552,6 +1567,7 @@
         }
         config.disable_model_thinking = Boolean(state.config?.disable_model_thinking);
         config.show_model_reasoning = Boolean(state.config?.show_model_reasoning);
+        config.salary_allow_negotiable = Boolean(state.config?.salary_allow_negotiable);
         try {
             await postJson('/config', { config });
             await loadConfig();

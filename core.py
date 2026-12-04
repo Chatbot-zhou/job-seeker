@@ -15,6 +15,7 @@ from typing import Any
 from config import Config
 from model_stream import DEFAULT_MODEL_OPTIONS, stream_ollama_chat
 from prompts import JOB_SCORE_BREAKDOWN, TAGS, USER_DETAIL
+from salary import evaluate_salary
 from runtime_state import runtime_state
 from schema import JobAnalysis
 from tools import extract_llm_reply, redact_privacy
@@ -105,6 +106,11 @@ def _analysis_from_weighted_score(
     match_reason: str = "",
     risks: list[str] | None = None,
     model_error_kind: str = "",
+    salary_score: int | None = None,
+    salary_note: str = "",
+    salary_low_k: float | None = None,
+    salary_high_k: float | None = None,
+    salary_months: int = 0,
 ) -> dict[str, Any]:
     education_score = _clamp_score(education_score)
     skill_score = _clamp_score(skill_score)
@@ -116,12 +122,14 @@ def _analysis_from_weighted_score(
         f"学历专业: {education_score} / 技术栈: {skill_score} / "
         f"项目经验: {experience_score} / 加权匹配度: {total_score}"
     )
+    if salary_note:
+        reason = f"{reason}；薪资: {salary_note}"
     return JobAnalysis(
         total_score=total_score,
         skill_score=skill_score,
         experience_score=experience_score,
         industry_score=total_score,
-        location_salary_score=total_score,
+        location_salary_score=salary_score if salary_score is not None else total_score,
         education_score=education_score,
         other_score=total_score,
         risks=risks or [],
@@ -137,6 +145,11 @@ def _analysis_from_weighted_score(
             "experience": experience_score,
         },
         model_error_kind=model_error_kind,
+        salary_score=salary_score if salary_score is not None else total_score,
+        salary_note=salary_note,
+        salary_low_k=salary_low_k,
+        salary_high_k=salary_high_k,
+        salary_months=salary_months,
     ).model_dump()
 
 
@@ -452,6 +465,24 @@ def _apply_hard_gates(
     return capped, "；".join(reasons)
 
 
+def _apply_salary_gate(
+    scores: dict[str, int],
+    salary_text: str,
+) -> tuple[dict[str, int], str, dict[str, Any]]:
+    result = evaluate_salary(
+        salary_text,
+        Config.salary_min_k,
+        bool(Config.salary_allow_negotiable),
+    )
+    if result["passed"]:
+        return scores, "", result
+    capped = dict(scores)
+    capped["学历专业"] = min(capped["学历专业"], 80)
+    capped["技术栈"] = min(capped["技术栈"], 55)
+    capped["项目经验"] = min(capped["项目经验"], 50)
+    return capped, result["note"], result
+
+
 def analyze_job(
     job: dict[str, str],
     user_detail: str,
@@ -507,12 +538,23 @@ def analyze_job(
             user_detail,
             scores,
         )
+        gated_scores, salary_reason, salary_result = _apply_salary_gate(
+            gated_scores,
+            str(job.get("salary") or ""),
+        )
+        risks = [reason for reason in (hard_gate_reason, salary_reason) if reason]
+        salary_info = salary_result.get("info") or {}
         return _analysis_from_weighted_score(
             gated_scores["学历专业"],
             gated_scores["技术栈"],
             gated_scores["项目经验"],
             greeting=greeting,
-            risks=[hard_gate_reason] if hard_gate_reason else None,
+            risks=risks or None,
+            salary_score=int(salary_result.get("score") or 0),
+            salary_note=str(salary_result.get("note") or ""),
+            salary_low_k=salary_info.get("monthly_low_k"),
+            salary_high_k=salary_info.get("monthly_high_k"),
+            salary_months=int(salary_info.get("months") or 0),
         )
     except Exception as exc:
         return _analysis_from_weighted_score(

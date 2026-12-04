@@ -59,6 +59,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "job_score_num_predict_think_off": -1,
     "job_score_num_predict_think_on": -1,
     "boss_enabled": True,
+    "salary_min_k": 10,
+    "salary_allow_negotiable": True,
     "greeting_mode": "boss_native",
     "onboarding_completed": False,
     "model_max_concurrency": 1,
@@ -238,6 +240,8 @@ class Config:
     job_score_num_predict_think_off = DEFAULT_CONFIG["job_score_num_predict_think_off"]
     job_score_num_predict_think_on = DEFAULT_CONFIG["job_score_num_predict_think_on"]
     boss_enabled = DEFAULT_CONFIG["boss_enabled"]
+    salary_min_k = DEFAULT_CONFIG["salary_min_k"]
+    salary_allow_negotiable = DEFAULT_CONFIG["salary_allow_negotiable"]
     greeting_mode = DEFAULT_CONFIG["greeting_mode"]
     onboarding_completed = DEFAULT_CONFIG["onboarding_completed"]
     model_max_concurrency = DEFAULT_CONFIG["model_max_concurrency"]
@@ -308,6 +312,13 @@ class Config:
         data["disable_model_thinking"] = _as_bool(data.get("disable_model_thinking"))
         data["show_model_reasoning"] = _as_bool(data.get("show_model_reasoning"))
         data["boss_enabled"] = _as_bool(data.get("boss_enabled"))
+        data["salary_min_k"] = _as_int(
+            data.get("salary_min_k"),
+            DEFAULT_CONFIG["salary_min_k"],
+            0,
+            100,
+        )
+        data["salary_allow_negotiable"] = _as_bool(data.get("salary_allow_negotiable"))
         data["onboarding_completed"] = _as_bool(data.get("onboarding_completed"))
         requested_greeting_mode = str(data.get("greeting_mode") or DEFAULT_CONFIG["greeting_mode"]).strip()
         if requested_greeting_mode == "auto_first":
