@@ -1094,6 +1094,9 @@ async def jobs_analyze(payload: JobAnalyzeRequest):
             ),
             "title": str(job.get("title") or ""),
             "company": str(job.get("company") or ""),
+            "salary": str(job.get("salary") or ""),
+            "salary_score": int(analysis.get("salary_score") or 0),
+            "salary_note": str(analysis.get("salary_note") or ""),
             "education_score": int(analysis.get("education_score") or 0),
             "skill_score": int(analysis.get("skill_score") or 0),
             "experience_score": int(analysis.get("experience_score") or 0),
@@ -1124,6 +1127,8 @@ async def create_action(payload: ActionCreate):
         database.update_job_status(payload.job_url, final_action="greeted", greeted=True)
     if payload.action_type == "already_contacted" and payload.status in {"completed", "approved"}:
         database.update_job_status(payload.job_url, final_action="already_contacted", greeted=True)
+    if payload.action_type == "greet_unavailable" and payload.status in {"completed", "approved"}:
+        database.update_job_status(payload.job_url, final_action="greet_unavailable")
     runtime_state.log(f"动作已创建: {payload.action_type}", source="action")
     return action
 

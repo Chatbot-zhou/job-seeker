@@ -169,6 +169,8 @@ BOSS 原生模式要求详情页存在可用的原生打招呼入口。缺少入
 | `score_threshold` | 进入后续流程的最低总分 | `70` |
 | `salary_min_k` | 最低税前月薪（K），按区间下限折算月均；`0` 关闭 | `10` |
 | `salary_allow_negotiable` | 薪资面议岗位是否保留人工判断 | `true` |
+
+低于薪资底线的岗位会保留技术匹配分，但推荐结果强制为 `skip`，不进入打招呼；历史页会显示薪资区间、折算下限和跳过原因。
 | `disable_model_thinking` | 是否请求关闭模型思考模式 | `true` |
 | `model_max_concurrency` | 模型最大并发数 | `1` |
 | `greeting_mode` | `boss_native` 或 `custom_only` | `boss_native` |

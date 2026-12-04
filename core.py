@@ -111,6 +111,7 @@ def _analysis_from_weighted_score(
     salary_low_k: float | None = None,
     salary_high_k: float | None = None,
     salary_months: int = 0,
+    force_skip_reason: str = "",
 ) -> dict[str, Any]:
     education_score = _clamp_score(education_score)
     skill_score = _clamp_score(skill_score)
@@ -118,12 +119,15 @@ def _analysis_from_weighted_score(
     weighted_score = skill_score * 0.5 + experience_score * 0.35 + education_score * 0.15
     total_score = int(weighted_score + 0.5)
     recommendation = "greet" if total_score >= int(Config.score_threshold) else "skip"
+    if force_skip_reason:
+        recommendation = "skip"
     reason = match_reason or (
         f"学历专业: {education_score} / 技术栈: {skill_score} / "
         f"项目经验: {experience_score} / 加权匹配度: {total_score}"
     )
     if salary_note:
         reason = f"{reason}；薪资: {salary_note}"
+    blocked_reason = force_skip_reason or (reason if recommendation == "skip" else "")
     return JobAnalysis(
         total_score=total_score,
         skill_score=skill_score,
@@ -137,7 +141,7 @@ def _analysis_from_weighted_score(
         greeting=greeting,
         decision_source="single_call_weighted_score",
         match_reason=reason,
-        blocked_reason=reason if recommendation == "skip" else "",
+        blocked_reason=blocked_reason,
         scoring_version=SCORING_VERSION,
         score_breakdown={
             "education": education_score,
@@ -476,11 +480,9 @@ def _apply_salary_gate(
     )
     if result["passed"]:
         return scores, "", result
-    capped = dict(scores)
-    capped["学历专业"] = min(capped["学历专业"], 80)
-    capped["技术栈"] = min(capped["技术栈"], 55)
-    capped["项目经验"] = min(capped["项目经验"], 50)
-    return capped, result["note"], result
+    # Salary is a preference veto, not a competence signal. Keep the technical
+    # score visible and force the recommendation to skip separately.
+    return dict(scores), result["note"], result
 
 
 def analyze_job(
@@ -555,6 +557,7 @@ def analyze_job(
             salary_low_k=salary_info.get("monthly_low_k"),
             salary_high_k=salary_info.get("monthly_high_k"),
             salary_months=int(salary_info.get("months") or 0),
+            force_skip_reason=salary_reason,
         )
     except Exception as exc:
         return _analysis_from_weighted_score(

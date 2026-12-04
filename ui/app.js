@@ -916,16 +916,17 @@
                     </div>
                     <div class="table-wrap">
                         <table class="table">
-                            <thead><tr><th>时间</th><th>公司 / 职位</th><th>评分</th><th>结果</th><th>状态</th></tr></thead>
+                            <thead><tr><th>时间</th><th>公司 / 职位</th><th>薪资</th><th>评分</th><th>结果</th><th>状态</th></tr></thead>
                             <tbody>
                                 ${jobs.length ? jobs.map((job) => `
                                     <tr>
                                         <td class="muted-cell nowrap">${esc(fmtTime(job.updated_at))}</td>
                                         <td><strong>${esc(job.company || '-')}</strong><br><span class="muted">${esc(job.title || '-')}</span></td>
+                                        <td><span class="nowrap">${esc(job.salary || '-')}</span><br><span class="muted">${esc((job.analysis && job.analysis.salary_note) || '')}</span></td>
                                         <td class="score">${job.analysis?.total_score ?? job.total_score ?? '-'}</td>
                                         <td>${esc(job.final_action || job.recommendation || '-')}</td>
                                         <td>${job.greeted ? '<span class="pill ok">已沟通</span>' : (job.error ? '<span class="pill bad">异常</span>' : '<span class="pill">已处理</span>')}</td>
-                                    </tr>`).join('') : '<tr><td colspan="5"><div class="empty">还没有岗位历史，开始运行后会显示在这里。</div></td></tr>'}
+                                    </tr>`).join('') : '<tr><td colspan="6"><div class="empty">还没有岗位历史，开始运行后会显示在这里。</div></td></tr>'}
                             </tbody>
                         </table>
                     </div>

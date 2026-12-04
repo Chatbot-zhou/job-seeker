@@ -145,6 +145,8 @@ def evaluate(jobs: list[dict[str, Any]], threshold: int, profile_detail: str) ->
         )
         total = analysis.get("total_score")
         recommendation = str(analysis.get("recommendation") or job.get("recommendation") or "")
+        salary_note = str(analysis.get("salary_note") or "")
+        salary_veto = "低于底线" in salary_note
         scores = {
             "education": analysis.get("education_score"),
             "skill": analysis.get("skill_score"),
@@ -165,6 +167,7 @@ def evaluate(jobs: list[dict[str, Any]], threshold: int, profile_detail: str) ->
                 "salary": job.get("salary") or "",
                 "salary_score": analysis.get("salary_score"),
                 "salary_note": analysis.get("salary_note") or "",
+                "salary_veto": salary_veto,
                 "scores": scores,
                 "weighted": weighted,
                 "recommendation": recommendation,
@@ -179,7 +182,12 @@ def evaluate(jobs: list[dict[str, Any]], threshold: int, profile_detail: str) ->
                 "hard_mismatch": hard_mismatch,
                 "valid_scores": valid_scores,
                 "recommendation_consistent": (
-                    recommendation == ("greet" if isinstance(total, int) and total >= threshold else "skip")
+                    recommendation
+                    == (
+                        "skip"
+                        if salary_veto or not (isinstance(total, int) and total >= threshold)
+                        else "greet"
+                    )
                 ),
                 "reason": analysis.get("match_reason") or "",
                 "risks": analysis.get("risks") or [],

@@ -19,11 +19,10 @@ def test_salary_floor_uses_annualized_lower_bound() -> None:
     assert evaluate_salary("8-10K·13薪", 10)["passed"] is False
 
 
-def test_salary_gate_caps_low_salary_scores() -> None:
+def test_salary_gate_keeps_technical_score_and_returns_veto() -> None:
     scores = {"学历专业": 85, "技术栈": 95, "项目经验": 95}
     gated, reason, result = _apply_salary_gate(scores, "8-10K")
-    total = round(gated["技术栈"] * 0.5 + gated["项目经验"] * 0.35 + gated["学历专业"] * 0.15)
-    assert total < 70
+    assert gated == scores
     assert "低于底线" in reason
     assert result["passed"] is False
 
@@ -61,6 +60,8 @@ def test_analysis_records_salary_fields(monkeypatch) -> None:
         profile,
     )
     assert result["recommendation"] == "skip"
+    assert result["total_score"] == 94
+    assert result["blocked_reason"]
     assert result["salary_low_k"] == 8.0
     assert result["salary_score"] == 40
     assert "薪资" in result["match_reason"]
